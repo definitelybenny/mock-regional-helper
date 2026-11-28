@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Mock Regional Helper
 // @namespace    mock-regional-helper
-// @version      1.1.1
+// @version      1.2.0
 // @description  Tracks a VGC mock regional run on the Showdown Bo3 ladder: records sets, saves replays, tracks ELO, and formats a Discord post.
 // @homepageURL  https://github.com/definitelybenny/mock-regional-helper
 // @updateURL    https://raw.githubusercontent.com/definitelybenny/mock-regional-helper/main/mock-regional-helper.user.js
@@ -1767,7 +1767,7 @@
 	const REPLAY_TIMEOUT = 20000;
 	const TAB_ROOT_ID = 'mrh-tab-root';
 	const REPLAY_HOST = 'https://replay.pokemonshowdown.com/';
-	const VERSION = '1.1.1';
+	const VERSION = '1.2.0';
 	const pageWindow = typeof unsafeWindow !== 'undefined' ? unsafeWindow : window;
 
 	const state = Core.loadState(GM_getValue(STORE_KEY, null));
@@ -1799,6 +1799,8 @@
 		mode: null,
 	};
 	let badge = null;
+	let topBtn = null;
+	let topLi = null;
 	let sidebar = null;
 	let toasts = null;
 	let alertBox = null;
@@ -2596,9 +2598,52 @@ html.dark #mrh-sidebar{background:#2b2b2b;color:#ddd}
 		}
 		makeDraggable(badge, openView);
 		document.body.appendChild(badge);
+		startTopButton();
 		log('v' + VERSION + ' loaded; reopening tab:', !!prefs.tabOpen);
 		if (prefs.tabOpen) requestTab(false);
 		render();
+	}
+
+	/**
+	 * Button in the Showdown top-left tab bar, right after the Home tab. While it is mounted the
+	 * floating badge is hidden; if the Home tab can't be found, the badge stays as fallback.
+	 * The client re-renders its tab bar, so a MutationObserver puts the button back when it is dropped.
+	 */
+	function findHomeTab() {
+		const link = document.querySelector('.maintabbar a[href="/"], .tabbar a[href="/"], a.roomtab[href="/"], a.button[href="/"]');
+		if (!link) return null;
+		return link.closest('li') || link;
+	}
+
+	function mountTopButton() {
+		const home = findHomeTab();
+		if (!home || !home.parentNode) {
+			if (topBtn && topBtn.isConnected) topBtn.remove();
+			if (badge) badge.style.display = '';
+			return;
+		}
+		if (!topBtn) {
+			topBtn = el('a', { className: 'button roomtab', id: 'mrh-topbtn', title: 'Mock Regional Helper: click to open', href: '#' });
+			topBtn.appendChild(el('i', { className: 'fa fa-trophy' }));
+			topBtn.appendChild(document.createTextNode(' Mock Regional'));
+			topBtn.addEventListener('click', e => { e.preventDefault(); e.stopPropagation(); openView(); });
+		}
+		const host = home.tagName === 'LI' ? (topLi || (topLi = el('li', {}, [topBtn]))) : topBtn;
+		if (host.previousSibling !== home || host.parentNode !== home.parentNode) {
+			home.parentNode.insertBefore(host, home.nextSibling);
+		}
+		if (badge) badge.style.display = 'none';
+	}
+
+	function startTopButton() {
+		let queued = false;
+		const schedule = () => {
+			if (queued) return;
+			queued = true;
+			setTimeout(() => { queued = false; mountTopButton(); }, 100);
+		};
+		new MutationObserver(schedule).observe(document.body, { childList: true, subtree: true });
+		mountTopButton();
 	}
 
 	/** Drag to move; a click without movement calls onClick. */
@@ -2779,6 +2824,7 @@ html.dark #mrh-sidebar{background:#2b2b2b;color:#ddd}
 		if (!badge) return;
 		const info = stageInfo();
 		badge.textContent = info ? `MR ${Core.recordText(info)} · ${Core.statusText(info, state.run)}` : 'Mock Regional';
+		if (topBtn) topBtn.title = 'Mock Regional Helper: ' + (info ? badge.textContent : 'click to open');
 	}
 
 	function renderStart() {

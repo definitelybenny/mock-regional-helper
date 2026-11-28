@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.2.0
+
+- Add a "Mock Regional" button to the top-left tab bar next to Home to open the helper. The floating bottom-right badge is now only a fallback when the tab bar is not found.
+
 ## 1.1.1
 
 - Fix: playing on after elimination now ends with the phase you were eliminated in (Day 1 stops after the last Day 1 round instead of carrying into Day 2 rounds).
