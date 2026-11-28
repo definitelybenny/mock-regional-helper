@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.2.4
+
+- Fix: false "different team" alert. Abilities are no longer compared (a Mega's ability differs between the teambuilder and the battle), and the 1.2.1 base-species change that broke Basculegion-F is reverted.
+
 ## 1.2.3
 
 - Diagnostics: the "team differs" console line now uses the [MockRegional] prefix and prints both full teams.
