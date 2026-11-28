@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.2.3
+
+- Diagnostics: the "team differs" console line now uses the [MockRegional] prefix and prints both full teams.
+
 ## 1.2.2
 
 - Fix: a stale "different team" alert left over from an earlier page load no longer attaches to a new set, and an open alert clears itself once the team sheet shows your team is the same.

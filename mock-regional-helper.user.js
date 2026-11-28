@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Mock Regional Helper
 // @namespace    mock-regional-helper
-// @version      1.2.2
+// @version      1.2.3
 // @description  Tracks a VGC mock regional run on the Showdown Bo3 ladder: records sets, saves replays, tracks ELO, and formats a Discord post.
 // @homepageURL  https://github.com/definitelybenny/mock-regional-helper
 // @updateURL    https://raw.githubusercontent.com/definitelybenny/mock-regional-helper/main/mock-regional-helper.user.js
@@ -620,7 +620,7 @@
 					(!slot(ma[k].ability) && !slot(mb[k].ability) && ma[k].ability !== mb[k].ability));
 				if (k) why = `${k}: ${JSON.stringify(ma[k])} vs ${JSON.stringify(mb[k])}`;
 			}
-			if (why && typeof console !== 'undefined') console.log('[Mock Regional] team differs:', why);
+			if (why && typeof console !== 'undefined') console.log('[MockRegional] team differs:', why, '| run team:', a, '| other:', b);
 			return !!why;
 		}
 
@@ -1780,7 +1780,7 @@
 	const REPLAY_TIMEOUT = 20000;
 	const TAB_ROOT_ID = 'mrh-tab-root';
 	const REPLAY_HOST = 'https://replay.pokemonshowdown.com/';
-	const VERSION = '1.2.2';
+	const VERSION = '1.2.3';
 	const pageWindow = typeof unsafeWindow !== 'undefined' ? unsafeWindow : window;
 
 	const state = Core.loadState(GM_getValue(STORE_KEY, null));
