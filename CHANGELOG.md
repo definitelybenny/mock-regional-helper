@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.2.2
+
+- Fix: a stale "different team" alert left over from an earlier page load no longer attaches to a new set, and an open alert clears itself once the team sheet shows your team is the same.
+
 ## 1.2.1
 
 - Fix: false "This team differs from your regional team" alert at the start of a set. Teams are now compared by base species, so Mega/gendered formes listed differently in the battle team sheet no longer count as a different team. A real mismatch is now logged to the console with the exact difference.

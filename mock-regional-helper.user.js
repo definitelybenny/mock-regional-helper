@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Mock Regional Helper
 // @namespace    mock-regional-helper
-// @version      1.2.1
+// @version      1.2.2
 // @description  Tracks a VGC mock regional run on the Showdown Bo3 ladder: records sets, saves replays, tracks ELO, and formats a Discord post.
 // @homepageURL  https://github.com/definitelybenny/mock-regional-helper
 // @updateURL    https://raw.githubusercontent.com/definitelybenny/mock-regional-helper/main/mock-regional-helper.user.js
@@ -384,7 +384,8 @@
 			state.run = obj.run || null;
 			if (state.run && !state.run.id) state.run.id = newRunId(); // runs from before v0.4
 			state.lastUtm = obj.lastUtm || null;
-			state.nextSetDecision = obj.nextSetDecision || null;
+			// an unanswered alert from a previous page load is stale; don't carry it into a new set
+			state.nextSetDecision = obj.nextSetDecision && obj.nextSetDecision.status !== 'pending' ? obj.nextSetDecision : null;
 			return state;
 		}
 
@@ -726,6 +727,12 @@
 				effects.push({ type: 'teamCaptured', packed: room.showteamPacked[side.mine], source: 'showteam' });
 			}
 			// ...and lets us notice a set played with a different team (e.g. an accepted challenge).
+			// an unanswered alert is cleared once the team sheet proves the team is the same
+			if (run.team && room.showteamPacked[side.mine] && set.teamDecision === 'pending' &&
+				!teamsDiffer(run.team.packed, room.showteamPacked[side.mine])) {
+				set.teamDecision = 'same';
+				effects.push({ type: 'teamMatch' });
+			}
 			if (run.team && room.showteamPacked[side.mine] && !set.teamDecision) {
 				if (teamsDiffer(run.team.packed, room.showteamPacked[side.mine])) {
 					set.teamDecision = 'pending';
@@ -1773,7 +1780,7 @@
 	const REPLAY_TIMEOUT = 20000;
 	const TAB_ROOT_ID = 'mrh-tab-root';
 	const REPLAY_HOST = 'https://replay.pokemonshowdown.com/';
-	const VERSION = '1.2.1';
+	const VERSION = '1.2.2';
 	const pageWindow = typeof unsafeWindow !== 'undefined' ? unsafeWindow : window;
 
 	const state = Core.loadState(GM_getValue(STORE_KEY, null));
