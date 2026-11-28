@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.2.1
+
+- Fix: false "This team differs from your regional team" alert at the start of a set. Teams are now compared by base species, so Mega/gendered formes listed differently in the battle team sheet no longer count as a different team. A real mismatch is now logged to the console with the exact difference.
+
 ## 1.2.0
 
 - Add a "Mock Regional" button to the top-left tab bar next to Home to open the helper. The floating bottom-right badge is now only a fallback when the tab bar is not found.

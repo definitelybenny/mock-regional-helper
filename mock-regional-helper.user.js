@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Mock Regional Helper
 // @namespace    mock-regional-helper
-// @version      1.2.0
+// @version      1.2.1
 // @description  Tracks a VGC mock regional run on the Showdown Bo3 ladder: records sets, saves replays, tracks ELO, and formats a Discord post.
 // @homepageURL  https://github.com/definitelybenny/mock-regional-helper
 // @updateURL    https://raw.githubusercontent.com/definitelybenny/mock-regional-helper/main/mock-regional-helper.user.js
@@ -594,7 +594,7 @@
 			for (const setBuf of String(packed || '').split(']')) {
 				const f = setBuf.split('|');
 				if (f.length < 5) continue;
-				mons[toID(f[1] || f[0])] = {
+				mons[toID(String(f[1] || f[0]).split('-')[0])] = {
 					item: toID(f[2]),
 					ability: toID(f[3]),
 					moves: (f[4] || '').split(',').map(toID).filter(Boolean).sort().join(','),
@@ -611,10 +611,16 @@
 		function teamsDiffer(a, b) {
 			const ma = teamParts(a), mb = teamParts(b);
 			const ka = Object.keys(ma).sort(), kb = Object.keys(mb).sort();
-			if (ka.join() !== kb.join()) return true;
 			const slot = x => ['', '0', '1', 'h', 's'].includes(x);
-			return ka.some(k => ma[k].item !== mb[k].item || ma[k].moves !== mb[k].moves ||
-				(!slot(ma[k].ability) && !slot(mb[k].ability) && ma[k].ability !== mb[k].ability));
+			let why = null;
+			if (ka.join() !== kb.join()) why = `species ${ka.join()} vs ${kb.join()}`;
+			else {
+				const k = ka.find(k => ma[k].item !== mb[k].item || ma[k].moves !== mb[k].moves ||
+					(!slot(ma[k].ability) && !slot(mb[k].ability) && ma[k].ability !== mb[k].ability));
+				if (k) why = `${k}: ${JSON.stringify(ma[k])} vs ${JSON.stringify(mb[k])}`;
+			}
+			if (why && typeof console !== 'undefined') console.log('[Mock Regional] team differs:', why);
+			return !!why;
 		}
 
 		/** A search-time "different team" answer only applies to a set that starts within this window. */
@@ -1767,7 +1773,7 @@
 	const REPLAY_TIMEOUT = 20000;
 	const TAB_ROOT_ID = 'mrh-tab-root';
 	const REPLAY_HOST = 'https://replay.pokemonshowdown.com/';
-	const VERSION = '1.2.0';
+	const VERSION = '1.2.1';
 	const pageWindow = typeof unsafeWindow !== 'undefined' ? unsafeWindow : window;
 
 	const state = Core.loadState(GM_getValue(STORE_KEY, null));
