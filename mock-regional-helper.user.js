@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Mock Regional Helper
 // @namespace    mock-regional-helper
-// @version      1.2.4
+// @version      1.3.0
 // @description  Tracks a VGC mock regional run on the Showdown Bo3 ladder: records sets, saves replays, tracks ELO, and formats a Discord post.
 // @homepageURL  https://github.com/definitelybenny/mock-regional-helper
 // @updateURL    https://raw.githubusercontent.com/definitelybenny/mock-regional-helper/main/mock-regional-helper.user.js
@@ -368,7 +368,7 @@
 		// ---- State ---------------------------------------------------------
 
 		function newState() {
-			return { version: 1, settings: Object.assign({}, DEFAULT_SETTINGS), me: null, run: null, lastUtm: null, nextSetDecision: null };
+			return { version: 1, settings: Object.assign({}, DEFAULT_SETTINGS), me: null, run: null, lastUtm: null, nextSetDecision: null, paused: false };
 		}
 
 		function loadState(raw) {
@@ -384,6 +384,7 @@
 			state.run = obj.run || null;
 			if (state.run && !state.run.id) state.run.id = newRunId(); // runs from before v0.4
 			state.lastUtm = obj.lastUtm || null;
+			state.paused = !!obj.paused;
 			// an unanswered alert from a previous page load is stale; don't carry it into a new set
 			state.nextSetDecision = obj.nextSetDecision && obj.nextSetDecision.status !== 'pending' ? obj.nextSetDecision : null;
 			return state;
@@ -830,6 +831,7 @@
 			const battle = isBattleRoom(roomid, fmt);
 			const bestOf = !battle && isBestOfRoom(roomid, fmt);
 			if (!battle && !bestOf) return effects;
+			if (state.paused) return effects; // paused: ignore all battles
 			const room = trackRoom(track, roomid);
 
 			for (const line of lines) {
@@ -890,7 +892,7 @@
 						state.lastUtm.format = format;
 						effects.push({ type: 'changed' });
 						const run = state.run;
-						if (format === state.settings.formatId && run && !run.ended && state.lastUtm.packed) {
+						if (format === state.settings.formatId && run && !run.ended && !state.paused && state.lastUtm.packed) {
 							const packed = state.lastUtm.packed;
 							const team = run.team;
 							if (!team || (team.source === 'showteam' && !teamsDiffer(team.packed, packed))) {
@@ -1779,7 +1781,7 @@
 	const REPLAY_TIMEOUT = 20000;
 	const TAB_ROOT_ID = 'mrh-tab-root';
 	const REPLAY_HOST = 'https://replay.pokemonshowdown.com/';
-	const VERSION = '1.2.4';
+	const VERSION = '1.3.0';
 	const pageWindow = typeof unsafeWindow !== 'undefined' ? unsafeWindow : window;
 
 	const state = Core.loadState(GM_getValue(STORE_KEY, null));
@@ -1813,6 +1815,8 @@
 	let badge = null;
 	let topBtn = null;
 	let topLi = null;
+	let pauseBtn = null;
+	let pauseLi = null;
 	let sidebar = null;
 	let toasts = null;
 	let alertBox = null;
@@ -2485,6 +2489,8 @@ html.dark .mrh-view a{color:#8ab4f8}
 #mrh-badge{position:fixed;right:16px;bottom:56px;z-index:9999;padding:4px 11px;border-radius:14px;background:#4a5d85;color:#fff;
  font:bold 12px Verdana,Helvetica,Arial,sans-serif;cursor:pointer;box-shadow:0 1px 4px rgba(0,0,0,.4);user-select:none;white-space:nowrap}
 #mrh-badge:hover{background:#5b70a0}
+#mrh-badge.mrh-paused,#mrh-pausebtn.mrh-paused{background:#c77700;color:#fff}
+#mrh-pausebtn.mrh-paused{font-weight:bold}
 #mrh-sidebar{position:fixed;top:0;right:0;bottom:0;z-index:9998;background:#fff;color:#222;border-left:1px solid #999;
  box-shadow:-2px 0 8px rgba(0,0,0,.25);display:flex;flex-direction:column;font-family:Verdana,Helvetica,Arial,sans-serif}
 html.dark #mrh-sidebar{background:#2b2b2b;color:#ddd}
@@ -2631,6 +2637,7 @@ html.dark #mrh-sidebar{background:#2b2b2b;color:#ddd}
 		const home = findHomeTab();
 		if (!home || !home.parentNode) {
 			if (topBtn && topBtn.isConnected) topBtn.remove();
+			if (pauseBtn && pauseBtn.isConnected) (pauseLi || pauseBtn).remove();
 			if (badge) badge.style.display = '';
 			return;
 		}
@@ -2643,6 +2650,15 @@ html.dark #mrh-sidebar{background:#2b2b2b;color:#ddd}
 		const host = home.tagName === 'LI' ? (topLi || (topLi = el('li', {}, [topBtn]))) : topBtn;
 		if (host.previousSibling !== home || host.parentNode !== home.parentNode) {
 			home.parentNode.insertBefore(host, home.nextSibling);
+		}
+		if (!pauseBtn) {
+			pauseBtn = el('a', { className: 'button roomtab', id: 'mrh-pausebtn', href: '#' });
+			pauseBtn.addEventListener('click', e => { e.preventDefault(); e.stopPropagation(); togglePause(); });
+			renderBadge();
+		}
+		const pHost = home.tagName === 'LI' ? (pauseLi || (pauseLi = el('li', {}, [pauseBtn]))) : pauseBtn;
+		if (pHost.previousSibling !== host || pHost.parentNode !== host.parentNode) {
+			host.parentNode.insertBefore(pHost, host.nextSibling);
 		}
 		if (badge) badge.style.display = 'none';
 	}
@@ -2836,7 +2852,28 @@ html.dark #mrh-sidebar{background:#2b2b2b;color:#ddd}
 		if (!badge) return;
 		const info = stageInfo();
 		badge.textContent = info ? `MR ${Core.recordText(info)} · ${Core.statusText(info, state.run)}` : 'Mock Regional';
+		if (state.paused) badge.textContent = 'PAUSED · ' + badge.textContent;
+		badge.classList.toggle('mrh-paused', !!state.paused);
 		if (topBtn) topBtn.title = 'Mock Regional Helper: ' + (info ? badge.textContent : 'click to open');
+		if (pauseBtn) {
+			pauseBtn.classList.toggle('mrh-paused', !!state.paused);
+			pauseBtn.textContent = '';
+			pauseBtn.appendChild(el('i', { className: 'fa ' + (state.paused ? 'fa-play' : 'fa-pause') }));
+			pauseBtn.appendChild(document.createTextNode(state.paused ? ' Paused (resume)' : ' Pause'));
+			pauseBtn.title = state.paused ? 'Tracking is paused: battles are ignored. Click to resume.' : 'Pause tracking (e.g. while challenging friends)';
+		}
+	}
+
+	function togglePause() {
+		state.paused = !state.paused;
+		if (state.paused) {
+			state.nextSetDecision = null;
+			ui.teamAlert = null;
+		}
+		log('tracking', state.paused ? 'paused' : 'resumed');
+		toast(state.paused ? 'Tracking paused: battles will not be recorded.' : 'Tracking resumed.', 4000);
+		save();
+		render();
 	}
 
 	function renderStart() {
