@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.3.0
+
+- New: Pause button in the top tab bar (next to Mock Regional). While paused, battles and challenges are ignored, so playing friends with the same team no longer adds sets to your run. The state persists across reloads and the badge shows PAUSED.
+
 ## 1.2.4
 
 - Fix: false "different team" alert. Abilities are no longer compared (a Mega's ability differs between the teambuilder and the battle), and the 1.2.1 base-species change that broke Basculegion-F is reverted.
